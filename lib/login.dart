@@ -1,8 +1,83 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:dio/dio.dart';
+import 'auth.dart';
+import 'succes_screen.dart';
 
-class LoginScreen extends StatelessWidget {
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final AuthService _authService = AuthService();
+
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  bool _isLoading = false;
+  String _message = '';
+
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loginUser() async {
+    setState(() {
+      _isLoading = true;
+      _message = '';
+    });
+
+    final String username = _usernameController.text;
+    final String password = _passwordController.text;
+
+    try {
+      final userData = await _authService.loginUser(username, password);
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => SuccessScreen(
+            userName: userData['firstName'],
+          ),
+        ),
+      );
+
+    } on DioException catch (e) {
+      String errorMessage = 'An unexpected error occurred.';
+
+      if (e.response != null && e.response!.data != null && e.response!.data is Map) {
+        errorMessage = 'Login Failed: ${e.response!.data['message'] ?? 'Check input and try again.'}';
+      } else {
+        errorMessage = 'Network Error: Check connection or API URL.';
+      }
+
+      setState(() {
+        _message = errorMessage;
+      });
+    } catch (e) {
+      setState(() {
+        _message = 'An unknown error occurred: $e';
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,6 +90,7 @@ class LoginScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 const SizedBox(height: 80.0),
+
                 const Text(
                   'Hello',
                   style: TextStyle(fontSize: 36, fontWeight: FontWeight.normal),
@@ -31,8 +107,22 @@ class LoginScreen extends StatelessWidget {
                   "Welcome back you've been missed",
                   style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                 ),
-                const SizedBox(height: 50.0),
+                const SizedBox(height: 30.0),
+
+                if (_message.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20.0),
+                    child: Text(
+                      _message,
+                      style: TextStyle(
+                        color: _message.contains('Success') ? Colors.green : Colors.red,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+
                 TextFormField(
+                  controller: _usernameController,
                   decoration: const InputDecoration(
                     labelText: 'Username*',
                     border: OutlineInputBorder(),
@@ -40,6 +130,7 @@ class LoginScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20.0),
                 TextFormField(
+                  controller: _passwordController,
                   obscureText: true,
                   decoration: InputDecoration(
                     labelText: 'Password*',
@@ -51,6 +142,7 @@ class LoginScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10.0),
+
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
@@ -67,11 +159,12 @@ class LoginScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 20.0),
+
                 SizedBox(
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () {},
+                    onPressed: _isLoading ? null : _loginUser,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
                       foregroundColor: Colors.white,
@@ -79,10 +172,17 @@ class LoginScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                     ),
-                    child: const Text('Login', style: TextStyle(fontSize: 18)),
+                    child: _isLoading
+                        ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    )
+                        : const Text('Login', style: TextStyle(fontSize: 18)),
                   ),
                 ),
                 const SizedBox(height: 20.0),
+
                 const Center(child: Text('or continue with')),
                 const SizedBox(height: 20.0),
                 Row(
@@ -97,6 +197,7 @@ class LoginScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 40.0),
+
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
